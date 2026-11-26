@@ -1,0 +1,52 @@
+{
+  "format_version": 3,
+  "format_uuid": "289f771f-2c9a-4d73-9f3f-8492495a924d",
+  "tooth": "github.com/sh-ayu/CameraOverhaul",
+  "version": "2.0.5",
+  "info": {
+    "name": "CameraOverhaul",
+    "description": "Faithful LeviLamina client port of Mirsario's CameraOverhaul (GPL-3.0) with strafing roll, velocity pitch, turning roll, idle sway, smoothing, procedural screen shakes, third-person orbit, and an in-game settings UI.",
+    "tags": [
+      "platform:levilamina",
+      "type:mod"
+    ]
+  },
+  "variants": [
+    {
+      "label": "client",
+      "platform": "win-x64",
+      "dependencies": {
+        "github.com/LiteLDev/LeviLamina#client": "26.60.*"
+      },
+      "assets": [
+        {
+          "type": "zip",
+          "urls": [
+            "https://{{tooth}}/releases/download/v{{version}}/CameraOverhaul-client-windows-x64.zip"
+          ],
+          "placements": [
+            {
+              "type": "dir",
+              "src": "CameraOverhaul/",
+              "dest": "mods/CameraOverhaul/"
+            }
+          ]
+        }
+      ],
+      "preserve_files": [
+        "mods/CameraOverhaul/config/cameraoverhaul.toml"
+      ],
+      "remove_files": [],
+      "scripts": {
+        "pre_install": [],
+        "install": [],
+        "post_install": [],
+        "pre_pack": [],
+        "post_pack": [],
+        "pre_uninstall": [],
+        "uninstall": [],
+        "post_uninstall": []
+      }
+    }
+  ]
+}
