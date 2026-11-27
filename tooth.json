@@ -6,6 +6,7 @@
   "info": {
     "name": "CameraOverhaul",
     "description": "Faithful LeviLamina client port of Mirsario's CameraOverhaul (GPL-3.0) with strafing roll, velocity pitch, turning roll, idle sway, smoothing, procedural screen shakes, third-person orbit, and an in-game settings UI.",
+    "avatar_url": "https://raw.githubusercontent.com/sh-ayu/CameraOverhaul/main/assets/icon.png",
     "tags": [
       "platform:levilamina",
       "type:mod"
