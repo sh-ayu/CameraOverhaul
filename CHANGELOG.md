@@ -2,6 +2,12 @@
 
 All notable changes to **CameraOverhaul (LeviLamina Client Port)** are documented in this file.
 
+## [2.0.6] - 2026-11-27
+
+### Changed
+
+- Add a mod icon (`assets/icon.png`) and use it as the package logo on LeviMC Mods instead of the author's avatar. No code changes.
+
 ## [2.0.5] - 2026-11-26
 
 Initial public release — faithful native C++20 port of [Mirsario/Minecraft-CameraOverhaul](https://github.com/Mirsario/Minecraft-CameraOverhaul) **v2.0.5 (Config v3)** for **Minecraft: Bedrock Edition 1.26.60.5 / LeviLamina Client 26.60.x**.

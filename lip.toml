@@ -1,6 +1,6 @@
 format = 4
 id = "github.com/sh-ayu/CameraOverhaul"
-version = "2.0.5"
+version = "2.0.6"
 
 [info]
 name = "CameraOverhaul"

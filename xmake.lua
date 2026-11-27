@@ -99,7 +99,7 @@ target("CameraOverhaul")
     add_rules("@levibuildscript/modpacker", {
         modName = "CameraOverhaul",
         modFile = "CameraOverhaul.dll",
-        modVersion = "2.0.5",
+        modVersion = "2.0.6",
         modPlatform = "client"
     })
     add_files("src/core/*.cpp", "src/mod/*.cpp")
