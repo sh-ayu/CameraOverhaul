@@ -85,6 +85,10 @@ void testSimplexNoise() {
     assert(maxVal - minVal > 0.5f);
     // Deterministic check.
     assert(co::SimplexNoise::noise(1.25f, 420.0f) == co::SimplexNoise::noise(1.25f, 420.0f));
+    // Non-finite and out-of-int32-range inputs must remain UB-free and finite.
+    assert(co::SimplexNoise::noise(std::numeric_limits<float>::quiet_NaN(), 0.0f) == 0.0f);
+    assert(co::SimplexNoise::noise(0.0f, std::numeric_limits<float>::infinity()) == 0.0f);
+    assert(std::isfinite(co::SimplexNoise::noise(1e20f, -1e20f)));
 }
 
 void testConfigDefaultsAndTomlRoundTrip() {

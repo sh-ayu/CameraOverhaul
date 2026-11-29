@@ -44,6 +44,10 @@
 #include "core/ConfigToml.hpp"
 #include "core/ViewMatrixMath.hpp"
 
+#ifndef CO_MOD_VERSION
+#define CO_MOD_VERSION "2.0.6"
+#endif
+
 namespace comod {
 namespace {
 
@@ -245,7 +249,7 @@ CameraOverhaulMod& CameraOverhaulMod::getInstance() {
     return instance;
 }
 
-void CameraOverhaulMod::saveConfigLocked(co::ConfigData const& cfg) noexcept {
+void CameraOverhaulMod::saveConfigIoLocked(co::ConfigData const& cfg) noexcept {
     try {
         if (mConfigPath.empty()) return;
         const std::string serialized = co::serializeConfigToml(cfg);
@@ -282,6 +286,9 @@ void CameraOverhaulMod::saveConfigLocked(co::ConfigData const& cfg) noexcept {
         if (!ec) {
             mLastConfigWriteTime = wt;
             mHasConfigWriteTime  = true;
+            mSyncWriteTimeOnly   = false;
+        } else {
+            mSyncWriteTimeOnly = true;
         }
     } catch (...) {
     }
@@ -290,6 +297,7 @@ void CameraOverhaulMod::saveConfigLocked(co::ConfigData const& cfg) noexcept {
 void CameraOverhaulMod::loadAndSaveConfig() noexcept {
     auto selfShared = mSelfWeak.lock();
     try {
+        std::lock_guard<std::mutex> ioLock(mConfigIoMutex);
         co::ConfigData cfg{};
         std::string    notes;
         bool           loadedFromFile = false;
@@ -319,15 +327,17 @@ void CameraOverhaulMod::loadAndSaveConfig() noexcept {
         {
             std::lock_guard<std::mutex> lock(mStateMutex);
             mConfig = cfg;
-            if (needsSave) {
-                saveConfigLocked(cfg);
-            } else if (!mConfigPath.empty()) {
-                std::error_code ec;
-                auto wt = std::filesystem::last_write_time(mConfigPath, ec);
-                if (!ec) {
-                    mLastConfigWriteTime = wt;
-                    mHasConfigWriteTime  = true;
-                }
+            ++mConfigGeneration;
+        }
+        if (needsSave) {
+            saveConfigIoLocked(cfg);
+        } else if (!mConfigPath.empty()) {
+            std::error_code ec;
+            auto wt = std::filesystem::last_write_time(mConfigPath, ec);
+            if (!ec) {
+                mLastConfigWriteTime = wt;
+                mHasConfigWriteTime  = true;
+                mSyncWriteTimeOnly   = false;
             }
         }
         mOpenMenuKeyCode.store(keyCode, std::memory_order_relaxed);
@@ -361,23 +371,55 @@ co::ConfigData CameraOverhaulMod::getConfigSnapshot() const noexcept {
 }
 
 void CameraOverhaulMod::applyConfigAndSave(co::ConfigData const& cfg, bool resetIntegrators) noexcept {
+    struct PendingSaveGuard {
+        std::atomic<int>& count;
+        explicit PendingSaveGuard(std::atomic<int>& c) noexcept : count(c) {
+            count.fetch_add(1, std::memory_order_acq_rel);
+        }
+        ~PendingSaveGuard() noexcept {
+            count.fetch_sub(1, std::memory_order_acq_rel);
+        }
+    } pendingGuard{mPendingSaves};
+
     int const keyCode = std::max(0, co::keyCodeFromName(cfg.client.openMenuKey));
     {
         std::lock_guard<std::mutex> lock(mStateMutex);
         mConfig = cfg;
+        ++mConfigGeneration;
         if (resetIntegrators) {
             mCameraSystem.reset();
             mLastAppliedOffset.set(0.0);
         }
-        saveConfigLocked(cfg);
     }
     mOpenMenuKeyCode.store(keyCode, std::memory_order_relaxed);
     mAutoReloadConfig.store(cfg.client.autoReloadConfig, std::memory_order_relaxed);
+
+    try {
+        std::lock_guard<std::mutex> ioLock(mConfigIoMutex);
+        co::ConfigData const latestCfg = getConfigSnapshot();
+        saveConfigIoLocked(latestCfg);
+    } catch (...) {
+    }
 }
 
 bool CameraOverhaulMod::reloadConfigFromDisk(bool logChanges) noexcept {
     try {
+        std::lock_guard<std::mutex> ioLock(mConfigIoMutex);
+        return reloadConfigFromDiskIoLocked(logChanges, false);
+    } catch (...) {
+        return false;
+    }
+}
+
+bool CameraOverhaulMod::reloadConfigFromDiskIoLocked(bool logChanges, bool onlyIfUnchanged) noexcept {
+    try {
         if (mConfigPath.empty()) return false;
+        uint64_t genBefore = 0;
+        if (onlyIfUnchanged) {
+            std::lock_guard<std::mutex> lock(mStateMutex);
+            genBefore = mConfigGeneration;
+        }
+
         std::error_code ec;
         if (!std::filesystem::exists(mConfigPath, ec) || ec) return false;
 
@@ -391,11 +433,17 @@ bool CameraOverhaulMod::reloadConfigFromDisk(bool logChanges) noexcept {
         int const keyCode = std::max(0, co::keyCodeFromName(parsed.config.client.openMenuKey));
         {
             std::lock_guard<std::mutex> lock(mStateMutex);
-            mConfig = parsed.config;
-            if (!ec) {
-                mLastConfigWriteTime = wt;
-                mHasConfigWriteTime  = true;
+            if (onlyIfUnchanged &&
+                (mConfigGeneration != genBefore || mPendingSaves.load(std::memory_order_acquire) > 0)) {
+                return false;
             }
+            mConfig = parsed.config;
+            ++mConfigGeneration;
+        }
+        if (!ec) {
+            mLastConfigWriteTime = wt;
+            mHasConfigWriteTime  = true;
+            mSyncWriteTimeOnly   = false;
         }
         mOpenMenuKeyCode.store(keyCode, std::memory_order_relaxed);
         mAutoReloadConfig.store(parsed.config.client.autoReloadConfig, std::memory_order_relaxed);
@@ -417,7 +465,9 @@ bool CameraOverhaulMod::reloadConfigFromDisk(bool logChanges) noexcept {
 }
 
 void CameraOverhaulMod::pollConfigHotReload() noexcept {
-    if (!mAutoReloadConfig.load(std::memory_order_relaxed) || mConfigPath.empty()) return;
+    if (!mAutoReloadConfig.load(std::memory_order_relaxed)) return;
+    if (mPendingSaves.load(std::memory_order_acquire) > 0) return;
+
     auto const nowMs = std::chrono::duration_cast<std::chrono::milliseconds>(
         std::chrono::steady_clock::now().time_since_epoch()
     ).count();
@@ -426,19 +476,23 @@ void CameraOverhaulMod::pollConfigHotReload() noexcept {
     if (!mLastHotReloadCheckMs.compare_exchange_strong(lastMs, nowMs, std::memory_order_relaxed)) return;
 
     try {
+        std::unique_lock<std::mutex> ioLock(mConfigIoMutex, std::try_to_lock);
+        if (!ioLock.owns_lock() || mConfigPath.empty()) return;
+        if (mPendingSaves.load(std::memory_order_acquire) > 0) return;
+
         std::error_code ec;
         auto const wt = std::filesystem::last_write_time(mConfigPath, ec);
         if (ec) return;
 
-        bool changed = false;
-        {
-            std::lock_guard<std::mutex> lock(mStateMutex);
-            if (!mHasConfigWriteTime || wt != mLastConfigWriteTime) {
-                changed = true;
-            }
+        if (mSyncWriteTimeOnly) {
+            mLastConfigWriteTime = wt;
+            mHasConfigWriteTime  = true;
+            mSyncWriteTimeOnly   = false;
+            return;
         }
-        if (changed) {
-            reloadConfigFromDisk(true);
+
+        if (!mHasConfigWriteTime || wt != mLastConfigWriteTime) {
+            reloadConfigFromDiskIoLocked(true, true);
         }
     } catch (...) {
     }
@@ -509,7 +563,7 @@ bool CameraOverhaulMod::load() {
         mLoaded.store(true, std::memory_order_release);
         if (auto selfShared = mSelfWeak.lock()) {
             selfShared->getLogger().info(
-                "CameraOverhaul v2.0.5 (LeviLamina client faithful port, GPL-3.0) loaded"
+                "CameraOverhaul v" CO_MOD_VERSION " (LeviLamina client faithful port, GPL-3.0) loaded"
             );
         }
         return true;

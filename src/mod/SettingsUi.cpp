@@ -34,6 +34,10 @@
 
 #include "core/CommandParser.hpp"
 
+#ifndef CO_MOD_VERSION
+#define CO_MOD_VERSION "2.0.6"
+#endif
+
 namespace comod {
 namespace {
 
@@ -607,7 +611,7 @@ void SettingsUi::drawPanel(
     // Header
     drawFill(ctx, panel.x0, panel.y0, panel.x1, panel.y0 + kTitleH, ox, oy, kCardColor, 0.95f);
     drawText(ctx, panel.x0 + kPad, panel.y0 + 5.f, kPanelW - 30.f, 12.f, ox, oy,
-             "CameraOverhaul v2.0.5  (Shift+Click = x5)", kTextMain, ::ui::TextAlignment::Left, 0.85f);
+             "CameraOverhaul v" CO_MOD_VERSION "  (Shift+Click = x5)", kTextMain, ::ui::TextAlignment::Left, 0.85f);
 
     Rect const closeX{panel.x1 - 18.f, panel.y0 + 3.f, panel.x1 - 4.f, panel.y0 + 17.f};
     drawFill(ctx, closeX.x0, closeX.y0, closeX.x1, closeX.y1, ox, oy, closeX.contains(mx, my) ? kRed : kBtnColor, 0.95f);

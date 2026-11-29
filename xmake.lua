@@ -91,6 +91,7 @@ target("co_tests")
 
 -- LeviLamina client mod DLL.
 if has_config("with_mod") then
+local kModVersion = "2.0.6"
 target("CameraOverhaul")
     set_kind("shared")
     add_syslinks("user32")
@@ -99,9 +100,10 @@ target("CameraOverhaul")
     add_rules("@levibuildscript/modpacker", {
         modName = "CameraOverhaul",
         modFile = "CameraOverhaul.dll",
-        modVersion = "2.0.6",
+        modVersion = kModVersion,
         modPlatform = "client"
     })
+    add_defines('CO_MOD_VERSION="' .. kModVersion .. '"')
     add_files("src/core/*.cpp", "src/mod/*.cpp")
     add_includedirs("src")
     if get_config("ll_sdk") == "package" then

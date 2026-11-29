@@ -84,6 +84,7 @@ private:
 
     bool isHandleValidLocked(uint64_t handle) const noexcept;
     uint64_t createLocked(double now) noexcept;
+    void getNoiseAtPositionLocked(Vec3d const& position, ConfigData const& cfg, double now, Vec3d& noiseOut) noexcept;
 
     mutable std::mutex          mMutex{};
     std::array<Slot, kMaxSlots> mInstances{};

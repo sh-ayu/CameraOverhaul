@@ -98,11 +98,10 @@ uint64_t ScreenShakes::spawnExplosionDeduped(
 }
 
 void ScreenShakes::onCameraUpdate(CameraContext const& context, ConfigData const& cfg, double now) noexcept {
-    Vec3d noise{};
-    getNoiseAtPosition(context.transform.position, cfg, now, noise);
-    noise.mul(cfg.general.screenShakesMaxIntensity);
-
     std::lock_guard<std::mutex> lock(mMutex);
+    Vec3d noise{};
+    getNoiseAtPositionLocked(context.transform.position, cfg, now, noise);
+    noise.mul(cfg.general.screenShakesMaxIntensity);
     mCalculatedOffset = noise;
 }
 
@@ -113,7 +112,10 @@ void ScreenShakes::modifyCameraTransform(Transform& transform) const noexcept {
 
 void ScreenShakes::getNoiseAtPosition(Vec3d const& position, ConfigData const& cfg, double now, Vec3d& noiseOut) noexcept {
     std::lock_guard<std::mutex> lock(mMutex);
+    getNoiseAtPositionLocked(position, cfg, now, noiseOut);
+}
 
+void ScreenShakes::getNoiseAtPositionLocked(Vec3d const& position, ConfigData const& cfg, double now, Vec3d& noiseOut) noexcept {
     uint64_t mask = mInstanceMask;
     constexpr double kNoiseDomainPeriod = 2048.0;
     const double sampleBaseD = now * cfg.general.screenShakesMaxFrequency;

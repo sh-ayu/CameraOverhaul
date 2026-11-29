@@ -15,6 +15,8 @@ namespace co {
 class SimplexNoise {
 public:
     static inline float noise(float xin, float yin) noexcept {
+        if (!std::isfinite(xin) || !std::isfinite(yin)) return 0.0f;
+
         static constexpr float F2 = 0.3660254037844386f;  // 0.5 * (sqrt(3) - 1)
         static constexpr float G2 = 0.21132486540518713f; // (3 - sqrt(3)) / 6
 
@@ -123,6 +125,10 @@ private:
     }
 
     static inline int fastFloor(float x) noexcept {
+        if (!std::isfinite(x)) return 0;
+        constexpr float kLimit = 536870912.0f; // 2^29: exact in float32, avoids UB in static_cast<int> and i + j
+        if (x >= kLimit) return static_cast<int>(kLimit);
+        if (x <= -kLimit) return static_cast<int>(-kLimit);
         const int xi = static_cast<int>(x);
         return x < static_cast<float>(xi) ? (xi - 1) : xi;
     }

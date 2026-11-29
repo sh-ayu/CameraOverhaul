@@ -61,7 +61,8 @@ private:
     CameraOverhaulMod() = default;
 
     void loadAndSaveConfig() noexcept;
-    void saveConfigLocked(co::ConfigData const& cfg) noexcept;
+    void saveConfigIoLocked(co::ConfigData const& cfg) noexcept;
+    bool reloadConfigFromDiskIoLocked(bool logChanges, bool onlyIfUnchanged) noexcept;
     void pollConfigHotReload() noexcept;
     void sendLocalChatMessage(std::string const& msg) noexcept;
 
@@ -76,9 +77,12 @@ private:
     std::atomic<int>     mOpenMenuKeyCode{0};
     std::atomic<bool>    mAutoReloadConfig{true};
     std::atomic<int64_t> mLastHotReloadCheckMs{0};
+    std::atomic<int>     mPendingSaves{0};
 
+    // Lock ordering: mConfigIoMutex -> mStateMutex (never acquire mConfigIoMutex while holding mStateMutex).
     mutable std::mutex mStateMutex{};
     co::ConfigData     mConfig{};
+    uint64_t           mConfigGeneration = 0;
     co::CameraSystem   mCameraSystem{};
     co::ScreenShakes   mScreenShakes{};
 
@@ -101,8 +105,10 @@ private:
     // Track LightningBolt instances that already triggered their strike shake (timestamped to avoid ABA & mass-clear).
     std::unordered_map<uintptr_t, std::chrono::steady_clock::time_point> mSeenLightningBolts{};
 
+    std::mutex                        mConfigIoMutex{};
     std::filesystem::path             mConfigPath{};
     bool                              mHasConfigWriteTime = false;
+    bool                              mSyncWriteTimeOnly  = false;
     std::filesystem::file_time_type   mLastConfigWriteTime{};
 
     SettingsUi mSettingsUi{};
