@@ -45,7 +45,7 @@
 #include "core/ViewMatrixMath.hpp"
 
 #ifndef CO_MOD_VERSION
-#define CO_MOD_VERSION "2.0.6"
+#define CO_MOD_VERSION "2.0.7"
 #endif
 
 namespace comod {

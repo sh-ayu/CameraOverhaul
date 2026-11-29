@@ -91,7 +91,7 @@ target("co_tests")
 
 -- LeviLamina client mod DLL.
 if has_config("with_mod") then
-local kModVersion = "2.0.6"
+local kModVersion = "2.0.7"
 target("CameraOverhaul")
     set_kind("shared")
     add_syslinks("user32")

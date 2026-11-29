@@ -2,6 +2,16 @@
 
 All notable changes to **CameraOverhaul (LeviLamina Client Port)** are documented in this file.
 
+## [2.0.7] - 2026-11-29
+
+### Fixed
+
+- Saving settings from the settings panel or `/co` commands no longer writes `cameraoverhaul.toml` while holding the camera state lock, so the camera does not stall during the write.
+- Config hot-reload no longer replaces a change you just applied with the older file on disk.
+- Screen shakes stay well-defined at very large world coordinates or after very long sessions (the simplex noise guards against non-finite and huge inputs).
+- The startup log and the settings panel header now show the installed version instead of always showing `v2.0.5`. The version comes from `xmake.lua`, the same value written to `manifest.json`.
+- The screen shake lock is taken once per camera update instead of twice.
+
 ## [2.0.6] - 2026-11-27
 
 ### Changed
