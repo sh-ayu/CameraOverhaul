@@ -2,6 +2,12 @@
 
 All notable changes to **CameraOverhaul (LeviLamina Client Port)** are documented in this file.
 
+## [2.0.8] - 2026-12-14
+
+### Fixed
+
+- Fix `lip install`: depend on `github.com/LiteLDev/LeviLamina` with a version range instead of the removed `#client` variant / an exact version. No code changes; the DLL is the same as in v2.0.7.
+
 ## [2.0.7] - 2026-11-29
 
 ### Fixed

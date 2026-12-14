@@ -1,6 +1,6 @@
 format = 4
 id = "github.com/sh-ayu/CameraOverhaul"
-version = "2.0.7"
+version = "2.0.8"
 
 [info]
 name = "CameraOverhaul"
@@ -14,7 +14,7 @@ platform = "win-x64"
 preserve = ["mods/CameraOverhaul/config/"]
 
 [variants."".deps]
-"github.com/LiteLDev/LeviLamina#client" = "26.60.*"
+"github.com/LiteLDev/LeviLamina" = ">=26.60.8 <26.61.0"
 
 [[variants."".assets]]
 type = "zip"
