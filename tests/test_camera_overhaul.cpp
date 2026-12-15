@@ -1,3 +1,6 @@
+// xmake's release mode appends -DNDEBUG after add_undefines, so force assertions on here.
+#undef NDEBUG
+
 // Copyright 2020-2026 Mirsario & Contributors.
 // Bedrock / LeviLamina C++ port modified 2026-11-26.
 // Released under the GNU General Public License 3.0.
