@@ -408,10 +408,13 @@ void testViewMatrixMath() {
     // 5b) Local-flagged view matrix with non-zero camera offset also keeps camera position fixed.
     const co::Vec3d localOffsetPos{3.25, 1.62, -4.5};
     const auto vLocalWithOffset = makeVanillaView(25.0, 10.0, localOffsetPos);
-    assert(co::applyOffsetRotation(vLocalWithOffset, false, 4.0, -10.0, 12.0, outV, outB));
-    const double lvx = outV.m[0][0] * localOffsetPos.x + outV.m[0][1] * localOffsetPos.y + outV.m[0][2] * localOffsetPos.z + outV.m[0][3];
-    const double lvy = outV.m[1][0] * localOffsetPos.x + outV.m[1][1] * localOffsetPos.y + outV.m[1][2] * localOffsetPos.z + outV.m[1][3];
-    const double lvz = outV.m[2][0] * localOffsetPos.x + outV.m[2][1] * localOffsetPos.y + outV.m[2][2] * localOffsetPos.z + outV.m[2][3];
+    //     Uses its own outputs so step 6 still compares against step 5's world-space result.
+    co::ViewMatrixRows localV{};
+    co::CameraBasis    localB{};
+    assert(co::applyOffsetRotation(vLocalWithOffset, false, 4.0, -10.0, 12.0, localV, localB));
+    const double lvx = localV.m[0][0] * localOffsetPos.x + localV.m[0][1] * localOffsetPos.y + localV.m[0][2] * localOffsetPos.z + localV.m[0][3];
+    const double lvy = localV.m[1][0] * localOffsetPos.x + localV.m[1][1] * localOffsetPos.y + localV.m[1][2] * localOffsetPos.z + localV.m[1][3];
+    const double lvz = localV.m[2][0] * localOffsetPos.x + localV.m[2][1] * localOffsetPos.y + localV.m[2][2] * localOffsetPos.z + localV.m[2][3];
     assert(approx(lvx, 0.0, 1e-9) && approx(lvy, 0.0, 1e-9) && approx(lvz, 0.0, 1e-9));
 
     // 6) Idempotent buildWorldViewMatrix matches applyOffsetRotation(world) bit-for-bit within fp tolerance.
