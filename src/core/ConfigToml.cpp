@@ -158,36 +158,49 @@ void writeContextualSection(
         def.cameraSmoothing, "cameraSmoothing", cur.cameraSmoothing);
 }
 
-int applyContextualKey(ConfigData::Contextual& ctx, std::string_view key, std::string_view val, std::string& notes) {
+int applyContextualKey(
+    ConfigData::Contextual& ctx,
+    std::string_view        key,
+    std::string_view        val,
+    std::string&            notes,
+    int&                    invalidIdx
+) {
     double d = 0.0;
+    invalidIdx = -1;
     if (key == "strafingRollFactor") {
         if (parseDouble(val, d)) { ctx.strafingRollFactor = d; return 0; }
         appendNote(notes, "invalid strafingRollFactor");
+        invalidIdx = 0;
         return -1;
     }
     if (key == "forwardVelocityPitchFactor") {
         if (parseDouble(val, d)) { ctx.forwardVelocityPitchFactor = d; return 1; }
         appendNote(notes, "invalid forwardVelocityPitchFactor");
+        invalidIdx = 1;
         return -1;
     }
     if (key == "verticalVelocityPitchFactor") {
         if (parseDouble(val, d)) { ctx.verticalVelocityPitchFactor = d; return 2; }
         appendNote(notes, "invalid verticalVelocityPitchFactor");
+        invalidIdx = 2;
         return -1;
     }
     if (key == "horizontalVelocitySmoothingFactor") {
         if (parseDouble(val, d)) { ctx.horizontalVelocitySmoothingFactor = d; return 3; }
         appendNote(notes, "invalid horizontalVelocitySmoothingFactor");
+        invalidIdx = 3;
         return -1;
     }
     if (key == "verticalVelocitySmoothingFactor") {
         if (parseDouble(val, d)) { ctx.verticalVelocitySmoothingFactor = d; return 4; }
         appendNote(notes, "invalid verticalVelocitySmoothingFactor");
+        invalidIdx = 4;
         return -1;
     }
     if (key == "cameraSmoothing") {
         if (parseDouble(val, d)) { ctx.cameraSmoothing = d; return 5; }
         appendNote(notes, "invalid cameraSmoothing");
+        invalidIdx = 5;
         return -1;
     }
     return -1;
@@ -212,6 +225,12 @@ ConfigParseResult parseConfigToml(std::string_view text) noexcept {
         auto               markKey           = [&](int bit) noexcept {
             if (bit >= 0 && bit < 55) {
                 seenKeysMask |= (1ull << bit);
+            }
+        };
+
+        auto markInvalid = [&](int bit) noexcept {
+            if (bit >= 0 && bit < 55) {
+                res.invalidKeysMask |= (1ull << bit);
             }
         };
 
@@ -259,80 +278,92 @@ ConfigParseResult parseConfigToml(std::string_view text) noexcept {
                 double d = 0.0;
                 if (key == "enabled") {
                     if (parseBool(val, b)) { res.config.general.enabled = b; markKey(1); }
-                    else appendNote(res.notes, "invalid enabled");
+                    else { appendNote(res.notes, "invalid enabled"); markInvalid(1); }
                 } else if (key == "enableInThirdPerson") {
                     if (parseBool(val, b)) { res.config.general.enableInThirdPerson = b; markKey(2); }
-                    else appendNote(res.notes, "invalid enableInThirdPerson");
+                    else { appendNote(res.notes, "invalid enableInThirdPerson"); markInvalid(2); }
                 } else if (key == "contextTransitionSmoothing") {
                     if (parseDouble(val, d)) { res.config.general.contextTransitionSmoothing = d; markKey(3); }
-                    else appendNote(res.notes, "invalid contextTransitionSmoothing");
+                    else { appendNote(res.notes, "invalid contextTransitionSmoothing"); markInvalid(3); }
                 } else if (key == "turningRollAccumulation") {
                     if (parseDouble(val, d)) { res.config.general.turningRollAccumulation = d; markKey(4); }
-                    else appendNote(res.notes, "invalid turningRollAccumulation");
+                    else { appendNote(res.notes, "invalid turningRollAccumulation"); markInvalid(4); }
                 } else if (key == "turningRollIntensity") {
                     if (parseDouble(val, d)) { res.config.general.turningRollIntensity = d; markKey(5); }
-                    else appendNote(res.notes, "invalid turningRollIntensity");
+                    else { appendNote(res.notes, "invalid turningRollIntensity"); markInvalid(5); }
                 } else if (key == "turningRollSmoothing") {
                     if (parseDouble(val, d)) { res.config.general.turningRollSmoothing = d; markKey(6); }
-                    else appendNote(res.notes, "invalid turningRollSmoothing");
+                    else { appendNote(res.notes, "invalid turningRollSmoothing"); markInvalid(6); }
                 } else if (key == "cameraSwayIntensity") {
                     if (parseDouble(val, d)) { res.config.general.cameraSwayIntensity = d; markKey(7); }
-                    else appendNote(res.notes, "invalid cameraSwayIntensity");
+                    else { appendNote(res.notes, "invalid cameraSwayIntensity"); markInvalid(7); }
                 } else if (key == "cameraSwayFrequency") {
                     if (parseDouble(val, d)) { res.config.general.cameraSwayFrequency = d; markKey(8); }
-                    else appendNote(res.notes, "invalid cameraSwayFrequency");
+                    else { appendNote(res.notes, "invalid cameraSwayFrequency"); markInvalid(8); }
                 } else if (key == "cameraSwayFadeInDelay") {
                     if (parseDouble(val, d)) { res.config.general.cameraSwayFadeInDelay = d; markKey(9); }
-                    else appendNote(res.notes, "invalid cameraSwayFadeInDelay");
+                    else { appendNote(res.notes, "invalid cameraSwayFadeInDelay"); markInvalid(9); }
                 } else if (key == "cameraSwayFadeInLength") {
                     if (parseDouble(val, d)) { res.config.general.cameraSwayFadeInLength = d; markKey(10); }
-                    else appendNote(res.notes, "invalid cameraSwayFadeInLength");
+                    else { appendNote(res.notes, "invalid cameraSwayFadeInLength"); markInvalid(10); }
                 } else if (key == "cameraSwayFadeOutLength") {
                     if (parseDouble(val, d)) { res.config.general.cameraSwayFadeOutLength = d; markKey(11); }
-                    else appendNote(res.notes, "invalid cameraSwayFadeOutLength");
+                    else { appendNote(res.notes, "invalid cameraSwayFadeOutLength"); markInvalid(11); }
                 } else if (key == "screenShakesMaxIntensity") {
                     if (parseDouble(val, d)) { res.config.general.screenShakesMaxIntensity = d; markKey(12); }
-                    else appendNote(res.notes, "invalid screenShakesMaxIntensity");
+                    else { appendNote(res.notes, "invalid screenShakesMaxIntensity"); markInvalid(12); }
                 } else if (key == "screenShakesMaxFrequency") {
                     if (parseDouble(val, d)) { res.config.general.screenShakesMaxFrequency = d; markKey(13); }
-                    else appendNote(res.notes, "invalid screenShakesMaxFrequency");
+                    else { appendNote(res.notes, "invalid screenShakesMaxFrequency"); markInvalid(13); }
                 } else if (key == "explosionTrauma") {
                     if (parseDouble(val, d)) { res.config.general.explosionTrauma = d; markKey(14); }
-                    else appendNote(res.notes, "invalid explosionTrauma");
+                    else { appendNote(res.notes, "invalid explosionTrauma"); markInvalid(14); }
                 } else if (key == "thunderTrauma") {
                     if (parseDouble(val, d)) { res.config.general.thunderTrauma = d; markKey(15); }
-                    else appendNote(res.notes, "invalid thunderTrauma");
+                    else { appendNote(res.notes, "invalid thunderTrauma"); markInvalid(15); }
                 } else if (key == "handSwingTrauma") {
                     if (parseDouble(val, d)) { res.config.general.handSwingTrauma = d; markKey(16); }
-                    else appendNote(res.notes, "invalid handSwingTrauma");
+                    else { appendNote(res.notes, "invalid handSwingTrauma"); markInvalid(16); }
                 }
             } else if (section == "walking") {
-                int idx = applyContextualKey(res.config.walking, key, val, res.notes);
+                int bad = -1;
+                int idx = applyContextualKey(res.config.walking, key, val, res.notes, bad);
                 if (idx >= 0) markKey(17 + idx);
+                if (bad >= 0) markInvalid(17 + bad);
             } else if (section == "sprinting") {
-                int idx = applyContextualKey(res.config.sprinting, key, val, res.notes);
+                int bad = -1;
+                int idx = applyContextualKey(res.config.sprinting, key, val, res.notes, bad);
                 if (idx >= 0) markKey(23 + idx);
+                if (bad >= 0) markInvalid(23 + bad);
             } else if (section == "swimming") {
-                int idx = applyContextualKey(res.config.swimming, key, val, res.notes);
+                int bad = -1;
+                int idx = applyContextualKey(res.config.swimming, key, val, res.notes, bad);
                 if (idx >= 0) markKey(29 + idx);
+                if (bad >= 0) markInvalid(29 + bad);
             } else if (section == "flying") {
-                int idx = applyContextualKey(res.config.flying, key, val, res.notes);
+                int bad = -1;
+                int idx = applyContextualKey(res.config.flying, key, val, res.notes, bad);
                 if (idx >= 0) markKey(35 + idx);
+                if (bad >= 0) markInvalid(35 + bad);
             } else if (section == "mounts") {
-                int idx = applyContextualKey(res.config.mounts, key, val, res.notes);
+                int bad = -1;
+                int idx = applyContextualKey(res.config.mounts, key, val, res.notes, bad);
                 if (idx >= 0) markKey(41 + idx);
+                if (bad >= 0) markInvalid(41 + bad);
             } else if (section == "vehicles") {
-                int idx = applyContextualKey(res.config.vehicles, key, val, res.notes);
+                int bad = -1;
+                int idx = applyContextualKey(res.config.vehicles, key, val, res.notes, bad);
                 if (idx >= 0) markKey(47 + idx);
+                if (bad >= 0) markInvalid(47 + bad);
             } else if (section == "client") {
                 bool b = false;
                 if (key == "openMenuKey") {
                     int const vk = keyCodeFromName(val);
                     if (vk >= 0) { res.config.client.openMenuKey = keyNameFromCode(vk); markKey(53); }
-                    else appendNote(res.notes, "invalid openMenuKey");
+                    else { appendNote(res.notes, "invalid openMenuKey"); markInvalid(53); }
                 } else if (key == "autoReloadConfig") {
                     if (parseBool(val, b)) { res.config.client.autoReloadConfig = b; markKey(54); }
-                    else appendNote(res.notes, "invalid autoReloadConfig");
+                    else { appendNote(res.notes, "invalid autoReloadConfig"); markInvalid(54); }
                 }
             }
         }
@@ -340,6 +371,7 @@ ConfigParseResult parseConfigToml(std::string_view text) noexcept {
         if (sawVersion && parsedVersion < ConfigData::CONFIG_VERSION) {
             res.config          = ConfigData{};
             res.resetForVersion = true;
+            res.invalidKeysMask = 0ull; // everything is reset to defaults anyway (upstream behaviour)
             appendNote(res.notes, "resetting configuration due to version change");
         }
         res.missingKeys          = (seenKeysMask != kAllKnownKeysMask);
@@ -349,6 +381,51 @@ ConfigParseResult parseConfigToml(std::string_view text) noexcept {
         res.ok     = false;
     }
     return res;
+}
+
+void restoreInvalidKeys(ConfigData& dst, ConfigData const& previous, uint64_t invalidKeysMask) noexcept {
+    auto has = [&](int bit) noexcept { return (invalidKeysMask >> bit) & 1ull; };
+    auto& g  = dst.general;
+    auto& pg = previous.general;
+    if (has(1)) g.enabled = pg.enabled;
+    if (has(2)) g.enableInThirdPerson = pg.enableInThirdPerson;
+    if (has(3)) g.contextTransitionSmoothing = pg.contextTransitionSmoothing;
+    if (has(4)) g.turningRollAccumulation = pg.turningRollAccumulation;
+    if (has(5)) g.turningRollIntensity = pg.turningRollIntensity;
+    if (has(6)) g.turningRollSmoothing = pg.turningRollSmoothing;
+    if (has(7)) g.cameraSwayIntensity = pg.cameraSwayIntensity;
+    if (has(8)) g.cameraSwayFrequency = pg.cameraSwayFrequency;
+    if (has(9)) g.cameraSwayFadeInDelay = pg.cameraSwayFadeInDelay;
+    if (has(10)) g.cameraSwayFadeInLength = pg.cameraSwayFadeInLength;
+    if (has(11)) g.cameraSwayFadeOutLength = pg.cameraSwayFadeOutLength;
+    if (has(12)) g.screenShakesMaxIntensity = pg.screenShakesMaxIntensity;
+    if (has(13)) g.screenShakesMaxFrequency = pg.screenShakesMaxFrequency;
+    if (has(14)) g.explosionTrauma = pg.explosionTrauma;
+    if (has(15)) g.thunderTrauma = pg.thunderTrauma;
+    if (has(16)) g.handSwingTrauma = pg.handSwingTrauma;
+
+    auto restoreContextual = [&](ConfigData::Contextual& c, ConfigData::Contextual const& p, int base) noexcept {
+        if (has(base + 0)) c.strafingRollFactor = p.strafingRollFactor;
+        if (has(base + 1)) c.forwardVelocityPitchFactor = p.forwardVelocityPitchFactor;
+        if (has(base + 2)) c.verticalVelocityPitchFactor = p.verticalVelocityPitchFactor;
+        if (has(base + 3)) c.horizontalVelocitySmoothingFactor = p.horizontalVelocitySmoothingFactor;
+        if (has(base + 4)) c.verticalVelocitySmoothingFactor = p.verticalVelocitySmoothingFactor;
+        if (has(base + 5)) c.cameraSmoothing = p.cameraSmoothing;
+    };
+    restoreContextual(dst.walking, previous.walking, 17);
+    restoreContextual(dst.sprinting, previous.sprinting, 23);
+    restoreContextual(dst.swimming, previous.swimming, 29);
+    restoreContextual(dst.flying, previous.flying, 35);
+    restoreContextual(dst.mounts, previous.mounts, 41);
+    restoreContextual(dst.vehicles, previous.vehicles, 47);
+
+    if (has(53)) {
+        try {
+            dst.client.openMenuKey = previous.client.openMenuKey;
+        } catch (...) {
+        }
+    }
+    if (has(54)) dst.client.autoReloadConfig = previous.client.autoReloadConfig;
 }
 
 std::string serializeConfigToml(ConfigData const& current) noexcept {

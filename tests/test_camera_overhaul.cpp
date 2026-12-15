@@ -166,6 +166,51 @@ void testConfigDefaultsAndTomlRoundTrip() {
     assert(oldVer.resetForVersion);
     assert(oldVer.config.configVersion == 3);
     assert(oldVer.config.general.enabled == true);
+
+    // Invalid values are flagged per key; hot reload restores them from the previous config while
+    // valid edits in the same file still apply and missing keys still fall back to defaults.
+    const auto typo = co::parseConfigToml(
+        "configVersion = 3\n"
+        "[general]\nturningRollIntensity = 1.5x\nexplosionTrauma = 0.5\nenabled = maybe\n"
+        "[sprinting]\ncameraSmoothing = abc\nstrafingRollFactor = 7.0\n"
+        "[client]\nopenMenuKey = NotAKey\n"
+    );
+    assert(typo.ok);
+    assert(!typo.resetForVersion);
+    assert(typo.invalidKeysMask != 0);
+    assert(typo.notes.find("invalid turningRollIntensity") != std::string::npos);
+    assert(approx(typo.config.general.turningRollIntensity, def.general.turningRollIntensity));
+
+    co::ConfigData previous{};
+    previous.general.turningRollIntensity = 2.75;
+    previous.general.enabled              = false;
+    previous.general.thunderTrauma        = 0.9;  // absent from the file -> default, not previous
+    previous.sprinting.cameraSmoothing    = 4.5;
+    previous.walking.cameraSmoothing      = 3.0;  // absent from the file -> default
+    previous.client.openMenuKey           = "F7";
+
+    co::ConfigData merged = typo.config;
+    co::restoreInvalidKeys(merged, previous, typo.invalidKeysMask);
+    assert(approx(merged.general.turningRollIntensity, 2.75));
+    assert(merged.general.enabled == false);
+    assert(approx(merged.general.explosionTrauma, 0.5));
+    assert(approx(merged.general.thunderTrauma, def.general.thunderTrauma));
+    assert(approx(merged.sprinting.cameraSmoothing, 4.5));
+    assert(approx(merged.sprinting.strafingRollFactor, 7.0));
+    assert(approx(merged.walking.cameraSmoothing, def.walking.cameraSmoothing));
+    assert(merged.client.openMenuKey == "F7");
+
+    // A clean file reports no invalid keys, so restoreInvalidKeys is a no-op.
+    assert(parsed.invalidKeysMask == 0);
+    co::ConfigData untouched = parsed.config;
+    co::restoreInvalidKeys(untouched, previous, parsed.invalidKeysMask);
+    assert(approx(untouched.general.turningRollIntensity, 2.0));
+    assert(untouched.general.enabled == true);
+
+    // A version reset discards everything (upstream behaviour), including invalid-key tracking.
+    const auto oldVerTypo = co::parseConfigToml("configVersion = 2\n[general]\nturningRollIntensity = 1.5x\n");
+    assert(oldVerTypo.resetForVersion);
+    assert(oldVerTypo.invalidKeysMask == 0);
 }
 
 void testForwardRelativeVelocityAndCameraEffects() {

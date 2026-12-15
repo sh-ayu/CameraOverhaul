@@ -2,6 +2,12 @@
 
 All notable changes to **CameraOverhaul (LeviLamina Client Port)** are documented in this file.
 
+## [Unreleased]
+
+### Fixed
+
+- Config hot-reload keeps the current value of a key whose new value cannot be parsed (for example `turningRollIntensity = 1.5x`) instead of resetting that key to its default, and logs a warning naming the key. Valid edits in the same file still apply, and keys removed from the file still fall back to their defaults.
+
 ## [2.0.8] - 2026-12-14
 
 ### Fixed

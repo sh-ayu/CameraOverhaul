@@ -430,16 +430,19 @@ bool CameraOverhaulMod::reloadConfigFromDiskIoLocked(bool logChanges, bool onlyI
         auto parsed = co::parseConfigToml(ss.str());
         auto wt     = std::filesystem::last_write_time(mConfigPath, ec);
 
-        int const keyCode = std::max(0, co::keyCodeFromName(parsed.config.client.openMenuKey));
         {
             std::lock_guard<std::mutex> lock(mStateMutex);
             if (onlyIfUnchanged &&
                 (mConfigGeneration != genBefore || mPendingSaves.load(std::memory_order_acquire) > 0)) {
                 return false;
             }
+            // A mistyped value keeps the value currently in effect instead of reverting to its default.
+            // Resolved under the state lock so it is restored from exactly the config being replaced.
+            co::restoreInvalidKeys(parsed.config, mConfig, parsed.invalidKeysMask);
             mConfig = parsed.config;
             ++mConfigGeneration;
         }
+        int const keyCode = std::max(0, co::keyCodeFromName(parsed.config.client.openMenuKey));
         if (!ec) {
             mLastConfigWriteTime = wt;
             mHasConfigWriteTime  = true;
@@ -448,6 +451,16 @@ bool CameraOverhaulMod::reloadConfigFromDiskIoLocked(bool logChanges, bool onlyI
         mOpenMenuKeyCode.store(keyCode, std::memory_order_relaxed);
         mAutoReloadConfig.store(parsed.config.client.autoReloadConfig, std::memory_order_relaxed);
 
+        if (!parsed.notes.empty() && !mShutdown.load(std::memory_order_acquire)) {
+            if (auto selfShared = mSelfWeak.lock()) {
+                selfShared->getLogger().warn(
+                    "CameraOverhaul: problems in {} ({}){}",
+                    mConfigPath.string(),
+                    parsed.notes,
+                    parsed.invalidKeysMask != 0 ? "; invalid values kept their previous setting" : ""
+                );
+            }
+        }
         if (logChanges && !mShutdown.load(std::memory_order_acquire)) {
             if (auto selfShared = mSelfWeak.lock()) {
                 selfShared->getLogger().info(
