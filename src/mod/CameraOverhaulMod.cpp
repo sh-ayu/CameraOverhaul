@@ -43,6 +43,7 @@
 #include "core/CommandParser.hpp"
 #include "core/ConfigToml.hpp"
 #include "core/ViewMatrixMath.hpp"
+#include "mod/LLCompat.h"
 
 #ifndef CO_MOD_VERSION
 #define CO_MOD_VERSION "2.0.7"
@@ -221,7 +222,7 @@ void writeCameraBasisAndMatrix(
         static_cast<float>(basis.forward.y),
         static_cast<float>(basis.forward.z)
     );
-    cam.viewMatrixStack->getTop()._m = toGlmMat4(viewRows);
+    llcompat::raw(cam.viewMatrixStack).getTop()._m = toGlmMat4(viewRows);
     cam.updateViewMatrixDependencies();
 }
 
@@ -236,9 +237,9 @@ co::CameraContext::Perspective mapPerspective(int raw) noexcept {
 std::string extractTextPacketMessage(::TextPacket const& pkt) {
     return std::visit(
         [](auto const& body) -> std::string {
-            return body.mMessage.get();
+            return llcompat::raw(body.mMessage);
         },
-        pkt.mBody.get()
+        llcompat::raw(pkt.mBody)
     );
 }
 
@@ -688,7 +689,7 @@ bool CameraOverhaulMod::onSendToServerPacket(::Packet const& packet) noexcept {
         auto const  pid = packet.getId();
         if (pid == ::MinecraftPacketIds::CommandRequest) {
             auto const& cmdPkt = static_cast<::CommandRequestPacket const&>(packet);
-            text               = cmdPkt.mCommand.get();
+            text               = llcompat::raw(cmdPkt.mCommand);
         } else if (pid == ::MinecraftPacketIds::Text) {
             auto const& txtPkt = static_cast<::TextPacket const&>(packet);
             text               = extractTextPacketMessage(txtPkt);
@@ -813,21 +814,21 @@ void CameraOverhaulMod::onSetupCamera(
         std::shared_ptr<::LevelRendererPlayer> currentLrp = lr->mLevelRendererPlayer;
         if (!currentLrp || currentLrp.get() != self) return;
 
-        if (camera.viewMatrixStack->stack->empty()) return;
+        if (llcompat::raw(llcompat::raw(camera.viewMatrixStack).stack).empty()) return;
 
         // 2) Extract vanilla view matrix & camera position.
-        co::ViewMatrixRows const localVanilla = fromGlmMat4(*camera.viewMatrixStack->top()._m);
-        ::mce::Camera& wc      = self->mWorldSpaceCamera.get();
+        co::ViewMatrixRows const localVanilla = fromGlmMat4(llcompat::raw(llcompat::raw(camera.viewMatrixStack).top()._m));
+        ::mce::Camera& wc      = llcompat::raw(self->mWorldSpaceCamera);
         bool const     isWorld = (&camera == &wc);
 
-        ::Vec3 const camPosRaw = self->mCameraPos.get();
+        ::Vec3 const camPosRaw = llcompat::raw(self->mCameraPos);
         co::Vec3d    camPos{
             static_cast<double>(camPosRaw.x),
             static_cast<double>(camPosRaw.y),
             static_cast<double>(camPosRaw.z),
         };
         if (!camPos.isFinite()) {
-            ::glm::vec3 const wp = wc.mPosition.get();
+            ::glm::vec3 const wp = llcompat::raw(wc.mPosition);
             camPos               = {static_cast<double>(wp.x), static_cast<double>(wp.y), static_cast<double>(wp.z)};
         }
 
@@ -869,8 +870,8 @@ void CameraOverhaulMod::onSetupCamera(
         ctx.isRidingMount   = vehicle != nullptr && !ctx.isRidingVehicle &&
             vehicle->hasCategory(::ActorCategory::Animal);
 
-        if (auto const* sv = controlled->mBuiltInComponents->mStateVectorComponent.get()) {
-            ::Vec3 const& rawDelta = sv->mPosDelta.get();
+        if (auto const* sv = llcompat::raw(controlled->mBuiltInComponents).mStateVectorComponent.get()) {
+            ::Vec3 const& rawDelta = llcompat::raw(sv->mPosDelta);
             co::Vec3d     v{
                 static_cast<double>(rawDelta.x),
                 static_cast<double>(rawDelta.y),
@@ -879,8 +880,8 @@ void CameraOverhaulMod::onSetupCamera(
             // Fallback to tick displacement (mPos - mPosPrev) when a vehicle/remote-driven actor
             // updates position without populating mPosDelta on the client.
             if (!v.isFinite() || co::dot(v, v) < 1e-10) {
-                ::Vec3 const& curPos  = sv->mPos.get();
-                ::Vec3 const& prevPos = sv->mPosPrev.get();
+                ::Vec3 const& curPos  = llcompat::raw(sv->mPos);
+                ::Vec3 const& prevPos = llcompat::raw(sv->mPosPrev);
                 co::Vec3d const disp{
                     static_cast<double>(curPos.x - prevPos.x),
                     static_cast<double>(curPos.y - prevPos.y),
@@ -985,7 +986,7 @@ void CameraOverhaulMod::onSetupCamera(
             double distPlayer = 0.0;
             double curDist    = static_cast<double>(self->currentCameraDist);
 
-            ::Vec3 const tpRaw = self->mCameraTargetPos.get();
+            ::Vec3 const tpRaw = llcompat::raw(self->mCameraTargetPos);
             co::Vec3d const targetPos{
                 static_cast<double>(tpRaw.x),
                 static_cast<double>(tpRaw.y),
@@ -1017,12 +1018,12 @@ void CameraOverhaulMod::onSetupCamera(
             }
         }
 
-        ::glm::mat4x4 const localGlmBefore = *camera.viewMatrixStack->top()._m;
-        ::glm::mat4x4 const rpViewBefore   = self->mRenderingParameters->mView.get();
+        ::glm::mat4x4 const localGlmBefore = llcompat::raw(llcompat::raw(camera.viewMatrixStack).top()._m);
+        ::glm::mat4x4 const rpViewBefore   = llcompat::raw(llcompat::raw(self->mRenderingParameters).mView);
         bool const          rpMatchesLocal = mat4NearlyEqual(rpViewBefore, localGlmBefore);
         bool                rpMatchesWorld = false;
-        if (!isWorld && !wc.viewMatrixStack->stack->empty()) {
-            rpMatchesWorld = mat4NearlyEqual(rpViewBefore, *wc.viewMatrixStack->top()._m);
+        if (!isWorld && !llcompat::raw(llcompat::raw(wc.viewMatrixStack).stack).empty()) {
+            rpMatchesWorld = mat4NearlyEqual(rpViewBefore, llcompat::raw(llcompat::raw(wc.viewMatrixStack).top()._m));
         }
 
         // 5) Apply rotation offsets (+ third-person orbit) to hooked camera, mWorldSpaceCamera, and mRenderingParameters.
@@ -1046,8 +1047,8 @@ void CameraOverhaulMod::onSetupCamera(
         ::glm::mat4x4 const newLocalGlm = toGlmMat4(newLocalRows);
         ::glm::mat4x4       newWorldGlm = newLocalGlm;
 
-        if (!isWorld && !wc.viewMatrixStack->stack->empty()) {
-            ::glm::vec3 const wcPosRaw = wc.mPosition.get();
+        if (!isWorld && !llcompat::raw(llcompat::raw(wc.viewMatrixStack).stack).empty()) {
+            ::glm::vec3 const wcPosRaw = llcompat::raw(wc.mPosition);
             co::Vec3d wcPos{
                 static_cast<double>(wcPosRaw.x),
                 static_cast<double>(wcPosRaw.y),
@@ -1065,9 +1066,9 @@ void CameraOverhaulMod::onSetupCamera(
         }
 
         if (rpMatchesLocal) {
-            self->mRenderingParameters->mView = newLocalGlm;
+            llcompat::raw(self->mRenderingParameters).mView = newLocalGlm;
         } else if (rpMatchesWorld) {
-            self->mRenderingParameters->mView = newWorldGlm;
+            llcompat::raw(self->mRenderingParameters).mView = newWorldGlm;
         }
     } catch (...) {
     }
@@ -1100,7 +1101,7 @@ void CameraOverhaulMod::onExplosion(::Explosion const* explosion) noexcept {
     try {
         if (mShutdown.load(std::memory_order_acquire) || !explosion) return;
 
-        ::Vec3 const pos    = explosion->mPos.get();
+        ::Vec3 const pos    = llcompat::raw(explosion->mPos);
         float const  rawRad = explosion->mRadius;
         co::Vec3d const p{static_cast<double>(pos.x), static_cast<double>(pos.y), static_cast<double>(pos.z)};
         if (!p.isFinite()) return;
@@ -1131,7 +1132,7 @@ void CameraOverhaulMod::onLevelEventPacket(::LevelEventPacket const& packet) noe
         constexpr int kParticlesBlockExplosion = static_cast<int>(::SharedTypes::Legacy::LevelEvent::ParticlesBlockExplosion);
         if (eventId != kParticlesExplosion && eventId != kParticlesBlockExplosion) return;
 
-        ::Vec3 const pos = packet.mPos.get();
+        ::Vec3 const pos = llcompat::raw(packet.mPos);
         co::Vec3d const p{static_cast<double>(pos.x), static_cast<double>(pos.y), static_cast<double>(pos.z)};
         if (!p.isFinite()) return;
 
